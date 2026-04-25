@@ -1,0 +1,70 @@
+import { getObjectsByPrototype } from "game/utils";
+import { Creep, Flag } from "game/prototypes";
+
+export function loop() {
+  // Get all creeps and flags in the game
+  const creeps = getObjectsByPrototype(Creep);
+  const flags = getObjectsByPrototype(Flag);
+
+  // Separate my stuff vs enemy stuff
+  const myFlags = flags.filter((flag) => flag.my);
+  const enemyFlags = flags.filter((flag) => !flag.my);
+
+  const homeFlag = myFlags[0];
+  const enemyFlag = enemyFlags[0];
+
+  const myCreeps = creeps.filter((creep) => creep.my);
+  const enemyCreeps = creeps.filter((creep) => !creep.my);
+
+  // Simple role assignment
+  const runner = myCreeps[0]; // 1 creep goes for enemy flag
+  const defender = myCreeps[1]; // 1 creep defends
+  const hunters = myCreeps.slice(2); // rest attack enemies
+
+  // Loop through only my creeps
+  for (let creep of myCreeps) {
+    // Find enemy holding energy (if any)
+    let enemyCarrier = enemyCreeps.find((e) => e.store && e.store.energy > 0);
+
+    // ======================
+    // RUNNER ROLE
+    // ======================
+    if (creep === runner) {
+      if (enemyFlag) {
+        creep.moveTo(enemyFlag);
+      }
+      continue;
+    }
+
+    // ======================
+    // DEFENDER ROLE
+    // ======================
+    if (creep === defender) {
+      if (enemyCarrier) {
+        creep.moveTo(enemyCarrier); // stop enemy carrier
+      } else if (homeFlag) {
+        creep.moveTo(homeFlag); // stay near home
+      }
+      continue;
+    }
+
+    // ======================
+    // HUNTER ROLE
+    // ======================
+    if (hunters.includes(creep)) {
+      if (enemyCarrier) {
+        creep.moveTo(enemyCarrier); // attack carrier first
+      } else if (enemyFlag) {
+        creep.moveTo(enemyFlag); // otherwise push enemy flag
+      }
+      continue;
+    }
+
+    // ======================
+    // FALLBACK (safety)
+    // ======================
+    if (enemyFlag) {
+      creep.moveTo(enemyFlag);
+    }
+  }
+}
